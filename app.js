@@ -115,10 +115,10 @@ async function fetchMarketplaceGigs() {
             </div>`;
     }).join("");
 
-    attachCardEventListeners();
+    attachCardEventListeners(jobs);
 }
 
-function attachCardEventListeners() {
+function attachCardEventListeners(jobs) {
     document.querySelectorAll(".action-claim-btn").forEach(btn => {
         btn.addEventListener("click", async (e) => {
             e.preventDefault();
@@ -129,21 +129,11 @@ function attachCardEventListeners() {
             }
 
             const jobId = e.currentTarget.getAttribute("data-job-id");
-            e.currentTarget.disabled = true;
+            const gig = jobs.find(job => String(job.id) === String(jobId));
 
-            const { data, error } = await supabase
-                .from("jobs")
-                .update({ status: "pending", accepted_by: activeUser.email })
-                .eq("id", jobId)
-                .eq("status", "open")
-                .select();
-
-            if (error) {
-                alert("Could not claim job: " + error.message);
-            } else if (!data || data.length === 0) {
-                alert("Sorry! This gig was just claimed by someone else.");
+            if (gig) {
+                handleClaimClick(gig);
             }
-            fetchMarketplaceGigs();
         });
     });
 
@@ -225,6 +215,55 @@ function escapeHtml(value) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
+}
+
+function handleClaimClick(gig) {
+    const match = gig.description && gig.description.match(/Original listing:\s*(https?:\/\/[^\s]+)/i);
+    const externalUrl = gig.external_url || (match ? match[1] : null);
+
+    let safeExternalUrl = null;
+    if (externalUrl) {
+        try {
+            const parsedUrl = new URL(externalUrl);
+            if (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") {
+                safeExternalUrl = parsedUrl.href;
+            }
+        } catch {
+            safeExternalUrl = null;
+        }
+    }
+
+    if (safeExternalUrl) {
+        const link = document.getElementById("externalModalLink");
+        const modal = document.getElementById("externalModal");
+
+        link.href = safeExternalUrl;
+        modal.style.display = "flex";
+        return;
+    }
+
+    claimGigInDatabase(gig.id);
+}
+
+async function claimGigInDatabase(gigId) {
+    const button = [...document.querySelectorAll(".action-claim-btn")]
+        .find(btn => btn.dataset.jobId === String(gigId));
+    if (button) button.disabled = true;
+
+    const { data, error } = await supabase
+        .from("jobs")
+        .update({ status: "pending", accepted_by: activeUser.email })
+        .eq("id", gigId)
+        .eq("status", "open")
+        .select();
+
+    if (error) {
+        alert("Could not claim job: " + error.message);
+    } else if (!data || data.length === 0) {
+        alert("Sorry! This gig was just claimed by someone else.");
+    }
+
+    fetchMarketplaceGigs();
 }
 
 async function initApp() {
