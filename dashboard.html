@@ -95,25 +95,31 @@
 
         <div class="mx-auto mb-4" style="max-width: 600px;">
             <label for="boardSearchInput" class="visually-hidden">Search community board</label>
-            <div class="position-relative d-flex align-items-center">
+            <form id="boardSearchForm" class="d-flex gap-2" role="search">
                 <input
                     type="search"
                     id="boardSearchInput"
-                    class="form-control rounded-pill py-2 ps-3 pe-5"
+                    class="form-control rounded-pill py-2 ps-3"
                     placeholder="Search Crestline jobs, gigs, firewood, tools..."
                     autocomplete="off"
                     aria-controls="marketplace-container"
                 >
                 <button
+                    type="submit"
+                    class="btn btn-primary rounded-pill px-3 text-nowrap"
+                >
+                    <i class="bi bi-search me-1" aria-hidden="true"></i>Search
+                </button>
+                <button
                     type="button"
                     id="clearSearchBtn"
-                    class="btn position-absolute end-0 me-2 text-secondary d-none"
+                    class="btn btn-outline-secondary rounded-circle d-none"
                     aria-label="Clear search"
                     title="Clear search"
                 >
                     &times;
                 </button>
-            </div>
+            </form>
             <div id="searchCountText" class="small text-muted text-center mt-1" aria-live="polite"></div>
         </div>
 
@@ -254,6 +260,7 @@
         });
 
         const boardSearchInput = document.getElementById("boardSearchInput");
+        const boardSearchForm = document.getElementById("boardSearchForm");
         const clearSearchBtn = document.getElementById("clearSearchBtn");
         const searchCountText = document.getElementById("searchCountText");
         const locationFilterButtons = document.querySelectorAll('.btn-group .btn[data-filter]');
@@ -278,6 +285,10 @@
         }
 
         boardSearchInput.addEventListener("input", filterBoardCards);
+        boardSearchForm.addEventListener("submit", event => {
+            event.preventDefault();
+            filterBoardCards();
+        });
         clearSearchBtn.addEventListener("click", () => {
             boardSearchInput.value = "";
             filterBoardCards();
