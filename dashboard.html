@@ -93,6 +93,30 @@
             </div>
         </div>
 
+        <div class="mx-auto mb-4" style="max-width: 600px;">
+            <label for="boardSearchInput" class="visually-hidden">Search community board</label>
+            <div class="position-relative d-flex align-items-center">
+                <input
+                    type="search"
+                    id="boardSearchInput"
+                    class="form-control rounded-pill py-2 ps-3 pe-5"
+                    placeholder="Search Crestline jobs, gigs, firewood, tools..."
+                    autocomplete="off"
+                    aria-controls="marketplace-container"
+                >
+                <button
+                    type="button"
+                    id="clearSearchBtn"
+                    class="btn position-absolute end-0 me-2 text-secondary d-none"
+                    aria-label="Clear search"
+                    title="Clear search"
+                >
+                    &times;
+                </button>
+            </div>
+            <div id="searchCountText" class="small text-muted text-center mt-1" aria-live="polite"></div>
+        </div>
+
         <h4 class="fw-bold mb-4 text-secondary"><i class="bi bi-cloud-sun-fill me-2 text-warning"></i>Available Mountain Gigs</h4>
         <div class="row g-4" id="marketplace-container">
             <div class="text-center text-muted py-5 col-12">
@@ -229,22 +253,48 @@
             }
         });
 
-        document.querySelectorAll('.btn-group .btn').forEach(button => {
-            button.addEventListener('click', function () {
-                document.querySelectorAll('.btn-group .btn').forEach(btn => btn.classList.remove('active'));
-                this.classList.add('active');
+        const boardSearchInput = document.getElementById("boardSearchInput");
+        const clearSearchBtn = document.getElementById("clearSearchBtn");
+        const searchCountText = document.getElementById("searchCountText");
+        const locationFilterButtons = document.querySelectorAll('.btn-group .btn[data-filter]');
 
-                const filter = this.getAttribute('data-filter');
-                
-                document.querySelectorAll('.col-md-6.col-lg-4').forEach(card => {
-                    if (filter === 'all' || card.getAttribute('data-location') === filter) {
-                        card.style.display = 'block';
-                    } else {
-                        card.style.display = 'none';
-                    }
-                });
+        function filterBoardCards() {
+            const query = boardSearchInput.value.trim().toLowerCase();
+            const selectedLocation = document.querySelector('.btn-group .btn[data-filter].active')?.getAttribute("data-filter") || "all";
+            const cards = document.querySelectorAll("#marketplace-container > [data-location]");
+            let visibleCount = 0;
+
+            cards.forEach(card => {
+                const matchesLocation = selectedLocation === "all" || card.getAttribute("data-location") === selectedLocation;
+                const matchesSearch = !query || card.textContent.toLowerCase().includes(query);
+                const isVisible = matchesLocation && matchesSearch;
+
+                card.style.display = isVisible ? "" : "none";
+                if (isVisible) visibleCount++;
+            });
+
+            clearSearchBtn.classList.toggle("d-none", !query);
+            searchCountText.textContent = `Showing ${visibleCount} of ${cards.length} gigs`;
+        }
+
+        boardSearchInput.addEventListener("input", filterBoardCards);
+        clearSearchBtn.addEventListener("click", () => {
+            boardSearchInput.value = "";
+            filterBoardCards();
+            boardSearchInput.focus();
+        });
+
+        locationFilterButtons.forEach(button => {
+            button.addEventListener('click', function () {
+                locationFilterButtons.forEach(btn => btn.classList.remove('active'));
+                this.classList.add('active');
+                filterBoardCards();
             });
         });
+
+        const marketplaceContainer = document.getElementById("marketplace-container");
+        new MutationObserver(filterBoardCards).observe(marketplaceContainer, { childList: true });
+        filterBoardCards();
     </script>
 </body>
 </html>
