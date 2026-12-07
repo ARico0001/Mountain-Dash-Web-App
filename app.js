@@ -64,14 +64,19 @@ async function fetchMarketplaceGigs() {
     }
 
     container.innerHTML = jobs.map(job => {
-        let badgeStatus = `<span class="badge bg-info text-dark">Open Marketplace</span>`;
+        const externalUrl = getExternalListingUrl(job);
+        let badgeStatus = externalUrl
+            ? `<span class="badge bg-light text-dark border">External Listing</span>`
+            : `<span class="badge bg-info text-dark">Open Marketplace</span>`;
         const regionBadge = job.region ? `<span class="badge bg-dark text-light mb-2 me-1"><i class="bi bi-geo-alt-fill me-1"></i>${escapeHtml(job.region)}</span>` : "";
         const categoryBadge = job.category ? `<span class="badge bg-secondary text-light mb-2">${escapeHtml(job.category)}</span>` : "";
-        let primaryActionBtn = currentUserEmail
-            ? `<button type="button" class="btn btn-success btn-sm w-100 fw-bold action-claim-btn" data-job-id="${escapeHtml(job.id)}">Claim This Gig</button>`
-            : `<a href="signin.html" class="btn btn-outline-primary btn-sm w-100 fw-bold"><i class="bi bi-box-arrow-in-right me-1"></i>Sign in to claim</a>`;
+        let primaryActionBtn = externalUrl
+            ? `<button type="button" class="btn btn-outline-primary btn-sm w-100 fw-bold action-external-btn" data-external-url="${escapeHtml(externalUrl)}"><i class="bi bi-box-arrow-up-right me-1"></i>View External Listing</button>`
+            : currentUserEmail
+                ? `<button type="button" class="btn btn-success btn-sm w-100 fw-bold action-claim-btn" data-job-id="${escapeHtml(job.id)}">Claim This Gig</button>`
+                : `<a href="signin.html" class="btn btn-outline-primary btn-sm w-100 fw-bold"><i class="bi bi-box-arrow-in-right me-1"></i>Sign in to claim</a>`;
 
-        if (job.status === "pending") {
+        if (!externalUrl && job.status === "pending") {
             badgeStatus = `<span class="badge bg-warning text-dark">Claimed • In Progress</span>`;
 
             if (currentUserEmail && job.accepted_by === currentUserEmail) {
@@ -88,7 +93,7 @@ async function fetchMarketplaceGigs() {
             }
         }
 
-        if (currentUserEmail && job.posted_by === currentUserEmail) {
+        if (!externalUrl && currentUserEmail && job.posted_by === currentUserEmail) {
             primaryActionBtn = `<a href="profile.html" class="btn btn-outline-primary btn-sm w-100 fw-bold"><i class="bi bi-gear-fill me-1"></i>Manage My Post</a>`;
         }
 
@@ -119,6 +124,19 @@ async function fetchMarketplaceGigs() {
 }
 
 function attachCardEventListeners(jobs) {
+    document.querySelectorAll(".action-external-btn").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            const url = e.currentTarget.getAttribute("data-external-url");
+            if (!url) return;
+
+            const link = document.getElementById("externalModalLink");
+            const modal = document.getElementById("externalModal");
+            link.href = url;
+            modal.style.display = "flex";
+        });
+    });
+
     document.querySelectorAll(".action-claim-btn").forEach(btn => {
         btn.addEventListener("click", async (e) => {
             e.preventDefault();
@@ -217,22 +235,31 @@ function escapeHtml(value) {
         .replace(/'/g, "&#039;");
 }
 
-function handleClaimClick(gig) {
-    const match = gig.description && gig.description.match(/Original listing:\s*(https?:\/\/[^\s]+)/i);
-    const externalUrl = gig.external_url || (match ? match[1] : null);
+function getExternalListingUrl(gig) {
+    const match = gig.description && gig.description.match(/(?:Original listing:\s*)?(https?:\/\/[^\s<>"')]+)/i);
+    const rawUrl = gig.external_url || (match ? match[1] : null);
+    if (!rawUrl) return null;
 
-    let safeExternalUrl = null;
-    if (externalUrl) {
-        try {
-            const parsedUrl = new URL(externalUrl);
-            if (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") {
-                safeExternalUrl = parsedUrl.href;
-            }
-        } catch {
-            safeExternalUrl = null;
+    try {
+        const parsedUrl = new URL(rawUrl.replace(/[.,;!?]+$/, ""));
+        const hostname = parsedUrl.hostname.toLowerCase();
+        const isMorninglightDomain = hostname === "morninglightsolutions.com"
+            || hostname.endsWith(".morninglightsolutions.com");
+
+        if (
+            (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") &&
+            !isMorninglightDomain
+        ) {
+            return parsedUrl.href;
         }
+    } catch {
+        return null;
     }
+    return null;
+}
 
+function handleClaimClick(gig) {
+    const safeExternalUrl = getExternalListingUrl(gig);
     if (safeExternalUrl) {
         const link = document.getElementById("externalModalLink");
         const modal = document.getElementById("externalModal");
